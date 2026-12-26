@@ -1,0 +1,74 @@
+// Схема БД Tailor (PostgreSQL). PDF не хранятся: в Project.params лежат только параметры построения.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum GarmentType {
+  JACKET
+  PANTS
+  HAT
+  TOY
+}
+
+enum ProjectStatus {
+  DRAFT
+  UPLOADED
+  RECOGNIZED
+  CONFIRMED
+  COMPLETED
+}
+
+enum PhotoKind {
+  FRONT
+  BACK
+  DETAIL
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  projects     Project[]
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  garmentType GarmentType
+  status      ProjectStatus @default(DRAFT)
+  /// Результат распознавания фото (GarmentAnalysis)
+  analysis    Json?
+  /// Параметры построения лекал и настройки PDF (PatternParams)
+  params      Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  photos      Photo[]
+
+  @@index([userId, updatedAt])
+}
+
+model Photo {
+  id           String     @id @default(cuid())
+  projectId    String
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  kind         PhotoKind?
+  originalName String
+  /// Имя файла на локальном диске внутри uploads/<projectId>/
+  storedName   String
+  mimeType     String
+  size         Int
+  createdAt    DateTime   @default(now())
+
+  @@index([projectId])
+}
